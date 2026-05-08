@@ -36,7 +36,11 @@
             color: var(--color-text-100);
             font-family: sans-serif;
         }
-        
+
+        .hidden {
+            display: none !important;
+        }
+
         a {
             color: var(--color-interactive-100);
         }
@@ -301,6 +305,14 @@ const DEFAULT_PARAMS = {
     play_universal_id: '',
 }
 
+// Hard coded list of AUDIENCES for now.
+// There are id discrepancies between the environments. This should be normalised.
+const AUDIENCES = {
+    'All Users': '3Mbfa',
+    'Capital': 'DRF6',
+    'Heart': '3MbfQ',
+    'RadioX': '3MbfP',
+}
 
 // State Management ------------------------------------------------------------
 
@@ -346,6 +358,18 @@ function hrefPath(path) {return state.new_hash({'path': path})}
 
 // Params UI -------------------------------------------------------------------
 
+function audience_selector(hash) {
+    return h('div',{},[
+        h('button',{onclick: 'this.nextElementSibling.classList.toggle("hidden")'},'audiences'),
+        h('ul',{},Object.entries(AUDIENCES).map(([audience_name, audience_id])=>
+            h('li',{},[
+                h('a',{href: state.new_hash({'audience_id': hash.audience_id})}, audience_name)
+            ])
+        ))
+    ])
+}
+
+
 function render_params(hash) {
     function render_params_links(param, items) {
         return h('ul', {}, items.map(([name, value])=>
@@ -361,6 +385,7 @@ function render_params(hash) {
         render_params_links('vnd_version', VERSIONS.map(v=>[`v${v}`, v])),
         render_params_links('platform'   , PLATFORMS.map(p=>[p, p])),
         //render_params_links('app_variant', APP_VARIANT.map(a=>[a, a])),
+        audience_selector(hash),
     ])
 }
 
@@ -381,6 +406,7 @@ async function bff_get(path) {
     if (authorization) {carHeaders.append("Authorization", authorization)}
 
     console.log('get', path)
+    return console.log('bypass')
     return await (await fetch(`${hash.endpoint}${path}`, {headers: carHeaders})).json()
 }
 
@@ -470,7 +496,7 @@ function render_tabs(features_response) {
     ))
 }
 const element_features = document.getElementById('features')
-async function update_features() {
+async function update_tabs() {
     element_features.innerHTML = ""
     element_features.appendChild(render_tabs(await bff_get(state.hash.vnd_version<6?'/features':'/tabs')))
 }
@@ -502,6 +528,7 @@ window.addEventListener('hashchange', async (event)=>{
 
     render_params(hash)
 
+    // IncredibleBulk (Prototype)
     if (changedKeys.has('endpoint') && hash.endpoint.endsWith('.json')) {
         console.log('endpoint is a single json file - assuming incredibleBulk')
         state.session.incredibleBulk = await (await fetch(hash.endpoint)).json()
@@ -510,7 +537,7 @@ window.addEventListener('hashchange', async (event)=>{
 
     // On state difference update/change
     if (changedKeys.intersection(new Set(['endpoint','platform','vnd_version'])).size) {
-        await update_features()   // the tabs can change on version change
+        await update_tabs()   // the tabs can change on version/platform change
     }
     if (changedKeys.intersection(new Set(['platform',])).size) {
         render_previous_payload()  // platform is just style change and does not need fetch
